@@ -14,6 +14,7 @@ export const UserRole = IDL.Variant({
   'user' : IDL.Null,
   'guest' : IDL.Null,
 });
+export const GroupId = IDL.Nat;
 export const SessionId = IDL.Nat;
 export const Time = IDL.Int;
 export const Session = IDL.Record({
@@ -22,6 +23,19 @@ export const Session = IDL.Record({
   'duration' : IDL.Opt(IDL.Int),
   'endTime' : IDL.Opt(Time),
   'subjectId' : SubjectId,
+});
+export const UserProfile = IDL.Record({ 'name' : IDL.Text });
+export const MemberStudyStats = IDL.Record({
+  'totalSeconds' : IDL.Int,
+  'memberId' : IDL.Principal,
+  'todaySeconds' : IDL.Int,
+});
+export const Group = IDL.Record({
+  'id' : GroupId,
+  'leaderId' : IDL.Principal,
+  'name' : IDL.Text,
+  'createdAt' : Time,
+  'memberIds' : IDL.Vec(IDL.Principal),
 });
 export const Subject = IDL.Record({
   'id' : SubjectId,
@@ -33,15 +47,33 @@ export const idlService = IDL.Service({
   '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
   'addSubject' : IDL.Func([IDL.Text], [SubjectId], []),
   'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+  'createGroup' : IDL.Func([IDL.Text], [GroupId], []),
+  'deleteGroup' : IDL.Func([GroupId], [], []),
   'deleteSubject' : IDL.Func([SubjectId], [], []),
   'endSession' : IDL.Func([SessionId], [], []),
   'getAllSessions' : IDL.Func([], [IDL.Vec(Session)], ['query']),
+  'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
   'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
+  'getGroupMemberStats' : IDL.Func(
+      [GroupId],
+      [IDL.Vec(MemberStudyStats)],
+      ['query'],
+    ),
+  'getGroups' : IDL.Func([], [IDL.Vec(Group)], ['query']),
+  'getMyGroups' : IDL.Func([], [IDL.Vec(Group)], ['query']),
   'getSessionsBySubject' : IDL.Func([SubjectId], [IDL.Vec(Session)], ['query']),
   'getSubjectById' : IDL.Func([SubjectId], [Subject], ['query']),
   'getSubjects' : IDL.Func([], [IDL.Vec(Subject)], ['query']),
+  'getUserProfile' : IDL.Func(
+      [IDL.Principal],
+      [IDL.Opt(UserProfile)],
+      ['query'],
+    ),
   'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+  'joinGroup' : IDL.Func([GroupId], [], []),
+  'leaveGroup' : IDL.Func([GroupId], [], []),
   'renameSubject' : IDL.Func([SubjectId, IDL.Text], [], []),
+  'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
   'startSession' : IDL.Func([SubjectId], [SessionId], []),
 });
 
@@ -54,6 +86,7 @@ export const idlFactory = ({ IDL }) => {
     'user' : IDL.Null,
     'guest' : IDL.Null,
   });
+  const GroupId = IDL.Nat;
   const SessionId = IDL.Nat;
   const Time = IDL.Int;
   const Session = IDL.Record({
@@ -62,6 +95,19 @@ export const idlFactory = ({ IDL }) => {
     'duration' : IDL.Opt(IDL.Int),
     'endTime' : IDL.Opt(Time),
     'subjectId' : SubjectId,
+  });
+  const UserProfile = IDL.Record({ 'name' : IDL.Text });
+  const MemberStudyStats = IDL.Record({
+    'totalSeconds' : IDL.Int,
+    'memberId' : IDL.Principal,
+    'todaySeconds' : IDL.Int,
+  });
+  const Group = IDL.Record({
+    'id' : GroupId,
+    'leaderId' : IDL.Principal,
+    'name' : IDL.Text,
+    'createdAt' : Time,
+    'memberIds' : IDL.Vec(IDL.Principal),
   });
   const Subject = IDL.Record({
     'id' : SubjectId,
@@ -73,10 +119,20 @@ export const idlFactory = ({ IDL }) => {
     '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
     'addSubject' : IDL.Func([IDL.Text], [SubjectId], []),
     'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+    'createGroup' : IDL.Func([IDL.Text], [GroupId], []),
+    'deleteGroup' : IDL.Func([GroupId], [], []),
     'deleteSubject' : IDL.Func([SubjectId], [], []),
     'endSession' : IDL.Func([SessionId], [], []),
     'getAllSessions' : IDL.Func([], [IDL.Vec(Session)], ['query']),
+    'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
     'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
+    'getGroupMemberStats' : IDL.Func(
+        [GroupId],
+        [IDL.Vec(MemberStudyStats)],
+        ['query'],
+      ),
+    'getGroups' : IDL.Func([], [IDL.Vec(Group)], ['query']),
+    'getMyGroups' : IDL.Func([], [IDL.Vec(Group)], ['query']),
     'getSessionsBySubject' : IDL.Func(
         [SubjectId],
         [IDL.Vec(Session)],
@@ -84,8 +140,16 @@ export const idlFactory = ({ IDL }) => {
       ),
     'getSubjectById' : IDL.Func([SubjectId], [Subject], ['query']),
     'getSubjects' : IDL.Func([], [IDL.Vec(Subject)], ['query']),
+    'getUserProfile' : IDL.Func(
+        [IDL.Principal],
+        [IDL.Opt(UserProfile)],
+        ['query'],
+      ),
     'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+    'joinGroup' : IDL.Func([GroupId], [], []),
+    'leaveGroup' : IDL.Func([GroupId], [], []),
     'renameSubject' : IDL.Func([SubjectId, IDL.Text], [], []),
+    'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
     'startSession' : IDL.Func([SubjectId], [SessionId], []),
   });
 };

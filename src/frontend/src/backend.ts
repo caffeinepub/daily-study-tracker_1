@@ -89,8 +89,12 @@ export class ExternalBlob {
         return this;
     }
 }
-export type SessionId = bigint;
-export type Time = bigint;
+export interface MemberStudyStats {
+    totalSeconds: bigint;
+    memberId: Principal;
+    todaySeconds: bigint;
+}
+export type GroupId = bigint;
 export interface Session {
     id: SessionId;
     startTime: Time;
@@ -98,7 +102,19 @@ export interface Session {
     endTime?: Time;
     subjectId: SubjectId;
 }
+export type Time = bigint;
+export type SessionId = bigint;
+export interface Group {
+    id: GroupId;
+    leaderId: Principal;
+    name: string;
+    createdAt: Time;
+    memberIds: Array<Principal>;
+}
 export type SubjectId = bigint;
+export interface UserProfile {
+    name: string;
+}
 export interface Subject {
     id: SubjectId;
     name: string;
@@ -113,18 +129,28 @@ export interface backendInterface {
     _initializeAccessControlWithSecret(userSecret: string): Promise<void>;
     addSubject(name: string): Promise<SubjectId>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
+    createGroup(name: string): Promise<GroupId>;
+    deleteGroup(groupId: GroupId): Promise<void>;
     deleteSubject(subjectId: SubjectId): Promise<void>;
     endSession(sessionId: SessionId): Promise<void>;
     getAllSessions(): Promise<Array<Session>>;
+    getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
+    getGroupMemberStats(groupId: GroupId): Promise<Array<MemberStudyStats>>;
+    getGroups(): Promise<Array<Group>>;
+    getMyGroups(): Promise<Array<Group>>;
     getSessionsBySubject(subjectId: SubjectId): Promise<Array<Session>>;
     getSubjectById(subjectId: SubjectId): Promise<Subject>;
     getSubjects(): Promise<Array<Subject>>;
+    getUserProfile(user: Principal): Promise<UserProfile | null>;
     isCallerAdmin(): Promise<boolean>;
+    joinGroup(groupId: GroupId): Promise<void>;
+    leaveGroup(groupId: GroupId): Promise<void>;
     renameSubject(subjectId: SubjectId, newName: string): Promise<void>;
+    saveCallerUserProfile(profile: UserProfile): Promise<void>;
     startSession(subjectId: SubjectId): Promise<SessionId>;
 }
-import type { Session as _Session, SessionId as _SessionId, SubjectId as _SubjectId, Time as _Time, UserRole as _UserRole } from "./declarations/backend.did.d.ts";
+import type { Session as _Session, SessionId as _SessionId, SubjectId as _SubjectId, Time as _Time, UserProfile as _UserProfile, UserRole as _UserRole } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _initializeAccessControlWithSecret(arg0: string): Promise<void> {
@@ -166,6 +192,34 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n1(this._uploadFile, this._downloadFile, arg1));
+            return result;
+        }
+    }
+    async createGroup(arg0: string): Promise<GroupId> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.createGroup(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.createGroup(arg0);
+            return result;
+        }
+    }
+    async deleteGroup(arg0: GroupId): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.deleteGroup(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.deleteGroup(arg0);
             return result;
         }
     }
@@ -211,18 +265,74 @@ export class Backend implements backendInterface {
             return from_candid_vec_n3(this._uploadFile, this._downloadFile, result);
         }
     }
+    async getCallerUserProfile(): Promise<UserProfile | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getCallerUserProfile();
+                return from_candid_opt_n8(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getCallerUserProfile();
+            return from_candid_opt_n8(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async getCallerUserRole(): Promise<UserRole> {
         if (this.processError) {
             try {
                 const result = await this.actor.getCallerUserRole();
-                return from_candid_UserRole_n8(this._uploadFile, this._downloadFile, result);
+                return from_candid_UserRole_n9(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getCallerUserRole();
-            return from_candid_UserRole_n8(this._uploadFile, this._downloadFile, result);
+            return from_candid_UserRole_n9(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getGroupMemberStats(arg0: GroupId): Promise<Array<MemberStudyStats>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getGroupMemberStats(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getGroupMemberStats(arg0);
+            return result;
+        }
+    }
+    async getGroups(): Promise<Array<Group>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getGroups();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getGroups();
+            return result;
+        }
+    }
+    async getMyGroups(): Promise<Array<Group>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getMyGroups();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getMyGroups();
+            return result;
         }
     }
     async getSessionsBySubject(arg0: SubjectId): Promise<Array<Session>> {
@@ -267,6 +377,20 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async getUserProfile(arg0: Principal): Promise<UserProfile | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getUserProfile(arg0);
+                return from_candid_opt_n8(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getUserProfile(arg0);
+            return from_candid_opt_n8(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async isCallerAdmin(): Promise<boolean> {
         if (this.processError) {
             try {
@@ -281,6 +405,34 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async joinGroup(arg0: GroupId): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.joinGroup(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.joinGroup(arg0);
+            return result;
+        }
+    }
+    async leaveGroup(arg0: GroupId): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.leaveGroup(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.leaveGroup(arg0);
+            return result;
+        }
+    }
     async renameSubject(arg0: SubjectId, arg1: string): Promise<void> {
         if (this.processError) {
             try {
@@ -292,6 +444,20 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.renameSubject(arg0, arg1);
+            return result;
+        }
+    }
+    async saveCallerUserProfile(arg0: UserProfile): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.saveCallerUserProfile(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.saveCallerUserProfile(arg0);
             return result;
         }
     }
@@ -313,13 +479,16 @@ export class Backend implements backendInterface {
 function from_candid_Session_n4(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Session): Session {
     return from_candid_record_n5(_uploadFile, _downloadFile, value);
 }
-function from_candid_UserRole_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
-    return from_candid_variant_n9(_uploadFile, _downloadFile, value);
+function from_candid_UserRole_n9(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
+    return from_candid_variant_n10(_uploadFile, _downloadFile, value);
 }
 function from_candid_opt_n6(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
     return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n7(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_Time]): Time | null {
+    return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserProfile]): UserProfile | null {
     return value.length === 0 ? null : value[0];
 }
 function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
@@ -343,7 +512,7 @@ function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint
         subjectId: value.subjectId
     };
 }
-function from_candid_variant_n9(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     admin: null;
 } | {
     user: null;

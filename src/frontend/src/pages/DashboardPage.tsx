@@ -12,16 +12,19 @@ import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
   Clock,
+  Flame,
   Loader2,
   Play,
   Plus,
   Square,
   TrendingUp,
+  Trophy,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Session } from "../backend.d";
+import ActivityCalendar from "../components/ActivityCalendar";
 import {
   useAllSessions,
   useEndSession,
@@ -29,12 +32,16 @@ import {
   useSubjects,
 } from "../hooks/useQueries";
 import {
+  computeStreak,
   formatClock,
   formatDuration,
   isActiveSession,
   isToday,
   sessionDurationSeconds,
 } from "../utils/time";
+
+// Static keys for the 35-cell activity calendar loading skeleton
+const CAL_SKELETON_KEYS = Array.from({ length: 35 }, (_, i) => `cal-skel-${i}`);
 
 // Subject color palette (deterministic by index)
 const SUBJECT_COLORS = [
@@ -123,6 +130,9 @@ export default function DashboardPage() {
   }
 
   const maxSubjectSecs = Math.max(0, ...subjectTodayMap.values());
+
+  // Streak computation
+  const streak = computeStreak(sessions);
 
   const handleStartStop = useCallback(async () => {
     if (activeSession) {
@@ -362,8 +372,8 @@ export default function DashboardPage() {
         data-ocid="today.section"
         className="space-y-4"
       >
-        {/* Total today */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {/* Stats grid: Today / Sessions / Subjects / Streak */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card
             style={{
               background: "oklch(0.17 0.022 250)",
@@ -413,7 +423,6 @@ export default function DashboardPage() {
           </Card>
 
           <Card
-            className="col-span-2 md:col-span-1"
             style={{
               background: "oklch(0.17 0.022 250)",
               border: "1px solid oklch(0.28 0.03 250)",
@@ -431,6 +440,87 @@ export default function DashboardPage() {
               ) : (
                 <div className="font-display font-bold text-2xl text-foreground">
                   {subjects.length}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Streak Card */}
+          <Card
+            data-ocid="streak.card"
+            className="relative overflow-hidden"
+            style={{
+              background:
+                streak.current > 0
+                  ? "oklch(0.18 0.03 50)"
+                  : "oklch(0.17 0.022 250)",
+              border:
+                streak.current > 0
+                  ? "1px solid oklch(0.75 0.18 55 / 0.35)"
+                  : "1px solid oklch(0.28 0.03 250)",
+              boxShadow:
+                streak.current > 0
+                  ? "0 0 24px oklch(0.78 0.155 65 / 0.1)"
+                  : "none",
+              transition: "all 0.4s ease",
+            }}
+          >
+            {streak.current > 0 && (
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background:
+                    "radial-gradient(ellipse at 80% 20%, oklch(0.78 0.155 65 / 0.08), transparent 60%)",
+                }}
+              />
+            )}
+            <CardContent className="p-4 relative">
+              <div className="flex items-center gap-2 mb-1">
+                <Flame
+                  className="w-3.5 h-3.5"
+                  style={{
+                    color:
+                      streak.current > 0
+                        ? "oklch(0.78 0.2 50)"
+                        : "oklch(0.45 0.02 250)",
+                  }}
+                />
+                <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
+                  Streak
+                </span>
+              </div>
+              {isLoading ? (
+                <Skeleton className="h-8 w-16" />
+              ) : (
+                <div className="space-y-0.5">
+                  <div
+                    className="font-display font-bold text-2xl"
+                    style={{
+                      color:
+                        streak.current > 0
+                          ? "oklch(0.88 0.15 65)"
+                          : "oklch(0.93 0.015 80)",
+                    }}
+                  >
+                    {streak.current}
+                    <span className="text-sm font-normal text-muted-foreground ml-1">
+                      {streak.current === 1 ? "day" : "days"}
+                    </span>
+                  </div>
+                  {streak.best > 0 && (
+                    <div className="flex items-center gap-1">
+                      <Trophy
+                        className="w-2.5 h-2.5"
+                        style={{ color: "oklch(0.65 0.12 65)" }}
+                      />
+                      <span
+                        className="text-[10px] font-medium"
+                        style={{ color: "oklch(0.55 0.05 65)" }}
+                      >
+                        Best: {streak.best}d
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -514,6 +604,71 @@ export default function DashboardPage() {
             </p>
           </div>
         )}
+      </motion.div>
+
+      {/* Activity Calendar Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.35, duration: 0.45 }}
+        data-ocid="activity.section"
+        className="space-y-4"
+      >
+        <Card
+          style={{
+            background: "oklch(0.17 0.022 250)",
+            border: "1px solid oklch(0.28 0.03 250)",
+          }}
+        >
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                <Flame
+                  className="w-4 h-4"
+                  style={{ color: "oklch(0.78 0.2 50)" }}
+                />
+                Activity — Last 5 Weeks
+              </CardTitle>
+              {!isLoading && (
+                <div className="flex items-center gap-3">
+                  {streak.current > 0 && (
+                    <span
+                      className="text-xs font-medium px-2 py-0.5 rounded-full"
+                      style={{
+                        background: "oklch(0.78 0.155 65 / 0.12)",
+                        color: "oklch(0.82 0.14 65)",
+                        border: "1px solid oklch(0.78 0.155 65 / 0.25)",
+                      }}
+                    >
+                      🔥 {streak.current}-day streak
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Each square is one day — hover to see details
+            </p>
+          </CardHeader>
+          <CardContent className="pt-2 pb-5">
+            {isLoading ? (
+              <div
+                className="grid grid-cols-7 gap-1 mt-2"
+                data-ocid="activity.loading_state"
+              >
+                {CAL_SKELETON_KEYS.map((k) => (
+                  <Skeleton
+                    key={k}
+                    className="rounded-sm"
+                    style={{ aspectRatio: "1", minWidth: "12px" }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <ActivityCalendar sessions={sessions} subjects={subjects} />
+            )}
+          </CardContent>
+        </Card>
       </motion.div>
     </div>
   );

@@ -10,6 +10,19 @@ import type { ActorMethod } from '@icp-sdk/core/agent';
 import type { IDL } from '@icp-sdk/core/candid';
 import type { Principal } from '@icp-sdk/core/principal';
 
+export interface Group {
+  'id' : GroupId,
+  'leaderId' : Principal,
+  'name' : string,
+  'createdAt' : Time,
+  'memberIds' : Array<Principal>,
+}
+export type GroupId = bigint;
+export interface MemberStudyStats {
+  'totalSeconds' : bigint,
+  'memberId' : Principal,
+  'todaySeconds' : bigint,
+}
 export interface Session {
   'id' : SessionId,
   'startTime' : Time,
@@ -25,6 +38,7 @@ export interface Subject {
 }
 export type SubjectId = bigint;
 export type Time = bigint;
+export interface UserProfile { 'name' : string }
 export type UserRole = { 'admin' : null } |
   { 'user' : null } |
   { 'guest' : null };
@@ -32,15 +46,25 @@ export interface _SERVICE {
   '_initializeAccessControlWithSecret' : ActorMethod<[string], undefined>,
   'addSubject' : ActorMethod<[string], SubjectId>,
   'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
+  'createGroup' : ActorMethod<[string], GroupId>,
+  'deleteGroup' : ActorMethod<[GroupId], undefined>,
   'deleteSubject' : ActorMethod<[SubjectId], undefined>,
   'endSession' : ActorMethod<[SessionId], undefined>,
   'getAllSessions' : ActorMethod<[], Array<Session>>,
+  'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
+  'getGroupMemberStats' : ActorMethod<[GroupId], Array<MemberStudyStats>>,
+  'getGroups' : ActorMethod<[], Array<Group>>,
+  'getMyGroups' : ActorMethod<[], Array<Group>>,
   'getSessionsBySubject' : ActorMethod<[SubjectId], Array<Session>>,
   'getSubjectById' : ActorMethod<[SubjectId], Subject>,
   'getSubjects' : ActorMethod<[], Array<Subject>>,
+  'getUserProfile' : ActorMethod<[Principal], [] | [UserProfile]>,
   'isCallerAdmin' : ActorMethod<[], boolean>,
+  'joinGroup' : ActorMethod<[GroupId], undefined>,
+  'leaveGroup' : ActorMethod<[GroupId], undefined>,
   'renameSubject' : ActorMethod<[SubjectId, string], undefined>,
+  'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
   'startSession' : ActorMethod<[SubjectId], SessionId>,
 }
 export declare const idlService: IDL.ServiceClass;

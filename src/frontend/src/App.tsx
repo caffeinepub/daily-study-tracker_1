@@ -18,6 +18,7 @@ import {
   LogOut,
   Menu,
   User,
+  Users2,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -25,6 +26,7 @@ import { useCallback, useState } from "react";
 import { useInternetIdentity } from "./hooks/useInternetIdentity";
 import { useAllSessions } from "./hooks/useQueries";
 import DashboardPage from "./pages/DashboardPage";
+import GroupsPage from "./pages/GroupsPage";
 import HistoryPage from "./pages/HistoryPage";
 import LoginPage from "./pages/LoginPage";
 import SubjectsPage from "./pages/SubjectsPage";
@@ -51,6 +53,7 @@ const navLinks = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/subjects", label: "Subjects", icon: BookMarked },
   { to: "/history", label: "History", icon: Clock },
+  { to: "/groups", label: "Groups", icon: Users2 },
 ];
 
 function NavLink({
@@ -276,10 +279,17 @@ const historyRoute = createRoute({
   component: HistoryPage,
 });
 
+const groupsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/groups",
+  component: GroupsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   subjectsRoute,
   historyRoute,
+  groupsRoute,
 ]);
 
 const router = createRouter({ routeTree });

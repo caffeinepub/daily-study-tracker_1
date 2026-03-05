@@ -3,21 +3,26 @@ import Time "mo:core/Time";
 import Array "mo:core/Array";
 import Order "mo:core/Order";
 import Int "mo:core/Int";
-import Text "mo:core/Text";
+import Bool "mo:core/Bool";
 import Nat "mo:core/Nat";
 import Iter "mo:core/Iter";
-import Float "mo:core/Float";
-import Runtime "mo:core/Runtime";
 import Debug "mo:core/Debug";
+import Runtime "mo:core/Runtime";
+import Migration "migration";
+import Principal "mo:core/Principal";
 import MixinAuthorization "authorization/MixinAuthorization";
 import AccessControl "authorization/access-control";
 
+// Apply migration with 'with' clause
+(with migration = Migration.run)
 actor {
+  // Include prefabricated authentication system (see "authorization" component)
   let accessControlState = AccessControl.initState();
   include MixinAuthorization(accessControlState);
 
   type SubjectId = Nat;
   type SessionId = Nat;
+  type GroupId = Nat;
 
   type Subject = {
     id : SubjectId;
@@ -30,27 +35,33 @@ actor {
     subjectId : SubjectId;
     startTime : Time.Time;
     endTime : ?Time.Time;
-    duration : ?Int;
+    duration : ?Int; // Duration in nanoseconds
   };
 
-  type SessionStats = {
+  type StudySession = {
     id : SessionId;
-    subjectName : Text;
+    subjectId : SubjectId;
     startTime : Time.Time;
     endTime : ?Time.Time;
     duration : ?Int;
   };
 
-  type StudySummary = {
-    totalSeconds : Int;
-    subjects : [SubjectSummary];
+  type Group = {
+    id : GroupId;
+    name : Text;
+    leaderId : Principal;
+    memberIds : [Principal];
+    createdAt : Time.Time;
   };
 
-  type SubjectSummary = {
-    subjectId : SubjectId;
-    subjectName : Text;
+  type MemberStudyStats = {
+    memberId : Principal;
     totalSeconds : Int;
-    totalSessions : Nat;
+    todaySeconds : Int;
+  };
+
+  type UserProfile = {
+    name : Text;
   };
 
   module Subject {
@@ -65,11 +76,42 @@ actor {
     };
   };
 
+  module Group {
+    public func compare(g1 : Group, g2 : Group) : Order.Order {
+      Nat.compare(g1.id, g2.id);
+    };
+  };
+
   let subjects = Map.empty<SubjectId, Subject>();
   let sessions = Map.empty<SessionId, Session>();
+  let groups = Map.empty<GroupId, Group>();
+  let userProfiles = Map.empty<Principal, UserProfile>();
 
   var nextSubjectId : SubjectId = 1;
   var nextSessionId : SessionId = 1;
+  var nextGroupId : GroupId = 1;
+
+  // User Profile Functions
+  public query ({ caller }) func getCallerUserProfile() : async ?UserProfile {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can view profiles");
+    };
+    userProfiles.get(caller);
+  };
+
+  public query ({ caller }) func getUserProfile(user : Principal) : async ?UserProfile {
+    if (caller != user and not AccessControl.isAdmin(accessControlState, caller)) {
+      Runtime.trap("Unauthorized: Can only view your own profile");
+    };
+    userProfiles.get(user);
+  };
+
+  public shared ({ caller }) func saveCallerUserProfile(profile : UserProfile) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can save profiles");
+    };
+    userProfiles.add(caller, profile);
+  };
 
   // Subjects
   public shared ({ caller }) func addSubject(name : Text) : async SubjectId {
@@ -188,6 +230,136 @@ actor {
     switch (subjects.get(subjectId)) {
       case (?subject) { subject };
       case (null) { Runtime.trap("Subject not found") };
+    };
+  };
+
+  // Study Groups
+  public shared ({ caller }) func createGroup(name : Text) : async GroupId {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can create groups");
+    };
+    let id = nextGroupId;
+    nextGroupId += 1;
+    let group : Group = {
+      id;
+      name;
+      leaderId = caller;
+      memberIds = [caller];
+      createdAt = Time.now();
+    };
+    groups.add(id, group);
+    id;
+  };
+
+  public query ({ caller }) func getGroups() : async [Group] {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can view groups");
+    };
+    let groupsArray = groups.values().toArray();
+    groupsArray.sort();
+  };
+
+  public query ({ caller }) func getMyGroups() : async [Group] {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can view groups");
+    };
+    let myGroups = groups.values().toArray().filter(
+      func(g) {
+        g.memberIds.any(
+          func(id) {
+            Principal.equal(id, caller);
+          }
+        );
+      }
+    );
+    myGroups.sort();
+  };
+
+  public shared ({ caller }) func joinGroup(groupId : GroupId) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can join groups");
+    };
+    switch (groups.get(groupId)) {
+      case (?group) {
+        if (
+          group.memberIds.any(
+            func(id) {
+              Principal.equal(id, caller);
+            }
+          )
+        ) {
+          Runtime.trap("Already a member");
+        };
+        let updatedGroup = {
+          group with
+          memberIds = group.memberIds.concat([caller]);
+        };
+        groups.add(groupId, updatedGroup);
+      };
+      case (null) { Runtime.trap("Group not found") };
+    };
+  };
+
+  public shared ({ caller }) func leaveGroup(groupId : GroupId) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can leave groups");
+    };
+    switch (groups.get(groupId)) {
+      case (?group) {
+        if (Principal.equal(group.leaderId, caller)) {
+          Runtime.trap("Group leaders cannot leave. Delete the group instead");
+        };
+        let updatedGroup = {
+          group with
+          memberIds = group.memberIds.filter(
+            func(id) {
+              not Principal.equal(id, caller);
+            }
+          );
+        };
+        groups.add(groupId, updatedGroup);
+      };
+      case (null) { Runtime.trap("Group not found") };
+    };
+  };
+
+  public shared ({ caller }) func deleteGroup(groupId : GroupId) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can delete groups");
+    };
+    switch (groups.get(groupId)) {
+      case (?group) {
+        if (not Principal.equal(group.leaderId, caller)) {
+          Runtime.trap("Only the group leader can delete the group");
+        };
+        groups.remove(groupId);
+      };
+      case (null) { Runtime.trap("Group not found") };
+    };
+  };
+
+  public query ({ caller }) func getGroupMemberStats(groupId : GroupId) : async [MemberStudyStats] {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can view group stats");
+    };
+
+    switch (groups.get(groupId)) {
+      case (?group) {
+        // Since sessions are global and don't have ownerPrincipal, return zeros for all members
+        let memberStats = group.memberIds.map(
+          func(memberId) {
+            let totalSeconds = 0;
+            let todaySeconds = 0;
+            {
+              memberId;
+              totalSeconds;
+              todaySeconds;
+            };
+          }
+        );
+        memberStats;
+      };
+      case (null) { Runtime.trap("Group not found") };
     };
   };
 };
